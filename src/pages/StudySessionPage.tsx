@@ -27,9 +27,9 @@ export function StudySessionPage({ userId, name, subject, match, onLeave, onSign
   useEffect(() => {
     const matchedRoom = match;
     if (!matchedRoom) return;
+
     const roomId = matchedRoom.roomId;
     const peerId = matchedRoom.peerId;
-
     const realtime = getSupabaseClient();
     if (!realtime) {
       setMediaError("Live video requires Supabase configuration.");
@@ -38,65 +38,156 @@ export function StudySessionPage({ userId, name, subject, match, onLeave, onSign
     const realtimeClient = realtime;
 
     let active = true;
-    let channel: ReturnType<typeof realtimeClient.channel> | null = null;
+    let channel: ReturnType<typeof realtime.channel> | null = null;
+    let connection: RTCPeerConnection | null = null;
+    let localStream: MediaStream | null = null;
+    let offerInProgress = false;
+    let offerTimer: number | null = null;
+    const pendingCandidates: RTCIceCandidateInit[] = [];
+
+    async function flushPendingCandidates() {
+      if (!connection || !connection.remoteDescription) return;
+      while (pendingCandidates.length) {
+        const candidate = pendingCandidates.shift();
+        if (candidate) {
+          try {
+            await connection.addIceCandidate(candidate);
+          } catch {
+            // The peer may have rotated or left; the next offer will retry.
+          }
+        }
+      }
+    }
+
+    async function createAndSendOffer() {
+      if (!active || !connection || offerInProgress || connection.connectionState === "connected") return;
+      const states = channel?.presenceState<{ user_id: string }>() ?? {};
+      const participantIds = Object.values(states).flat().map((person) => person.user_id);
+      if (!participantIds.includes(peerId)) return;
+
+      offerInProgress = true;
+      try {
+        const offer = await connection.createOffer({ offerToReceiveAudio: true, offerToReceiveVideo: true });
+        await connection.setLocalDescription(offer);
+        await channel?.send({
+          type: "broadcast",
+          event: "offer",
+          payload: { sender: userId, description: connection.localDescription },
+        });
+      } finally {
+        offerInProgress = false;
+      }
+    }
 
     async function setupMedia() {
       try {
-        const stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1280 }, height: { ideal: 720 } }, audio: true });
+        localStream = await navigator.mediaDevices.getUserMedia({
+          video: { width: { ideal: 1280 }, height: { ideal: 720 } },
+          audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+        });
         if (!active) {
-          stream.getTracks().forEach((track) => track.stop());
+          localStream.getTracks().forEach((track) => track.stop());
           return;
         }
-        localStreamRef.current = stream;
-        if (localVideoRef.current) localVideoRef.current.srcObject = stream;
 
-        const connection = new RTCPeerConnection({
-          iceServers: [{ urls: "stun:stun.l.google.com:19302" }, { urls: "stun:stun1.l.google.com:19302" }],
+        localStreamRef.current = localStream;
+        if (localVideoRef.current) localVideoRef.current.srcObject = localStream;
+
+        connection = new RTCPeerConnection({
+          iceServers: [
+            { urls: "stun:stun.l.google.com:19302" },
+            { urls: "stun:stun1.l.google.com:19302" },
+          ],
         });
         peerConnectionRef.current = connection;
-        stream.getTracks().forEach((track) => connection.addTrack(track, stream));
+        localStream.getTracks().forEach((track) => connection?.addTrack(track, localStream as MediaStream));
 
         connection.ontrack = (event) => {
           if (!active) return;
           if (remoteVideoRef.current) remoteVideoRef.current.srcObject = event.streams[0] ?? null;
-          setRemoteConnected(true);
-        };
-        connection.onicecandidate = (event) => {
-          if (event.candidate && channel) {
-            void channel.send({ type: "broadcast", event: "ice", payload: { sender: userId, candidate: event.candidate } });
-          }
-        };
-        connection.onconnectionstatechange = () => {
-          if (connection.connectionState === "disconnected" || connection.connectionState === "failed") setRemoteConnected(false);
-          if (connection.connectionState === "connected") setRemoteConnected(true);
         };
 
-        channel = realtimeClient.channel(`call:${roomId}`);
+        connection.onicecandidate = (event) => {
+          if (event.candidate) {
+            void channel?.send({
+              type: "broadcast",
+              event: "ice",
+              payload: { sender: userId, candidate: event.candidate },
+            });
+          }
+        };
+
+        connection.onconnectionstatechange = () => {
+          if (!connection) return;
+          if (connection.connectionState === "connected") {
+            setRemoteConnected(true);
+            setMediaError("");
+          } else if (["disconnected", "failed", "closed"].includes(connection.connectionState)) {
+            setRemoteConnected(false);
+          }
+        };
+
+        channel = realtimeClient.channel(`call:${roomId}`, { config: { presence: { key: userId } } });
         channel
+          .on("presence", { event: "sync" }, () => {
+            if (userId < peerId) void createAndSendOffer();
+          })
           .on("broadcast", { event: "offer" }, async ({ payload }) => {
-            if (payload.sender === userId) return;
-            await connection.setRemoteDescription(payload.description);
-            const answer = await connection.createAnswer();
-            await connection.setLocalDescription(answer);
-            await channel?.send({ type: "broadcast", event: "answer", payload: { sender: userId, description: answer } });
+            if (!connection || payload.sender !== peerId) return;
+            if (connection.signalingState === "have-local-offer") {
+              await connection.setRemoteDescription(payload.description);
+            } else {
+              await connection.setRemoteDescription(payload.description);
+              const answer = await connection.createAnswer();
+              await connection.setLocalDescription(answer);
+              await channel?.send({
+                type: "broadcast",
+                event: "answer",
+                payload: { sender: userId, description: connection.localDescription },
+              });
+              await flushPendingCandidates();
+            }
           })
           .on("broadcast", { event: "answer" }, async ({ payload }) => {
-            if (payload.sender === userId) return;
-            await connection.setRemoteDescription(payload.description);
+            if (!connection || payload.sender !== peerId) return;
+            if (connection.signalingState === "have-local-offer") {
+              await connection.setRemoteDescription(payload.description);
+              await flushPendingCandidates();
+            }
           })
           .on("broadcast", { event: "ice" }, async ({ payload }) => {
-            if (payload.sender !== userId && payload.candidate) await connection.addIceCandidate(payload.candidate);
+            if (!connection || payload.sender !== peerId || !payload.candidate) return;
+            if (connection.remoteDescription) {
+              try {
+                await connection.addIceCandidate(payload.candidate);
+              } catch {
+                pendingCandidates.push(payload.candidate);
+              }
+            } else {
+              pendingCandidates.push(payload.candidate);
+            }
           })
           .subscribe(async (status) => {
             if (status !== "SUBSCRIBED") return;
+            await channel?.track({ user_id: userId, peer_id: peerId });
+
             if (userId < peerId) {
-              const offer = await connection.createOffer();
-              await connection.setLocalDescription(offer);
-              await channel?.send({ type: "broadcast", event: "offer", payload: { sender: userId, description: offer } });
+              if (offerTimer) window.clearInterval(offerTimer);
+              offerTimer = window.setInterval(() => {
+                if (!active || connection?.connectionState === "connected") {
+                  if (offerTimer) window.clearInterval(offerTimer);
+                  return;
+                }
+                void createAndSendOffer();
+              }, 1500);
             }
           });
       } catch (error) {
-        if (active) setMediaError(error instanceof Error ? `Camera or microphone unavailable: ${error.message}` : "Camera or microphone unavailable.");
+        if (active) {
+          setMediaError(error instanceof Error
+            ? `Camera or microphone unavailable: ${error.message}`
+            : "Camera or microphone unavailable.");
+        }
       }
     }
 
@@ -104,11 +195,16 @@ export function StudySessionPage({ userId, name, subject, match, onLeave, onSign
 
     return () => {
       active = false;
-      peerConnectionRef.current?.close();
-      peerConnectionRef.current = null;
-      localStreamRef.current?.getTracks().forEach((track) => track.stop());
+      if (offerTimer) window.clearInterval(offerTimer);
+      connection?.close();
+      connection = null;
+      localStream?.getTracks().forEach((track) => track.stop());
       localStreamRef.current = null;
-      if (channel) void realtimeClient.removeChannel(channel);
+      peerConnectionRef.current = null;
+      if (channel) {
+        void realtimeClient.removeChannel(channel);
+        channel = null;
+      }
     };
   }, [match, userId]);
 
@@ -116,7 +212,7 @@ export function StudySessionPage({ userId, name, subject, match, onLeave, onSign
     const stream = localStreamRef.current;
     if (!stream) {
       setCameraEnabled(false);
-      setMediaError("Camera is unavailable. Allow browser camera access and try again.");
+      setMediaError("Camera unavailable. Allow camera access in your browser.");
       return;
     }
     const nextEnabled = !cameraEnabled;
@@ -128,7 +224,7 @@ export function StudySessionPage({ userId, name, subject, match, onLeave, onSign
     const stream = localStreamRef.current;
     if (!stream) {
       setMicrophoneEnabled(false);
-      setMediaError("Microphone is unavailable. Allow browser microphone access and try again.");
+      setMediaError("Microphone unavailable. Allow microphone access in your browser.");
       return;
     }
     const nextEnabled = !microphoneEnabled;
@@ -216,12 +312,12 @@ export function StudySessionPage({ userId, name, subject, match, onLeave, onSign
           </div>
           <AIChat subject={subject} sessionKey={match?.roomId ?? userId} />
         </div>
-      </div>
 
-      <footer className="mt-4 flex items-center justify-between px-1 text-[10px] text-slate-500">
-        <span className="flex items-center gap-1.5"><Sparkles size={11} /> Talk it through. Learn it together.</span>
-        <button onClick={onLeave} className="hidden items-center gap-1 hover:text-slate-700 sm:flex"><ArrowLeft size={11} /> Change subject</button>
-      </footer>
+        <footer className="mt-4 flex items-center justify-between px-1 text-[10px] text-slate-500">
+          <span className="flex items-center gap-1.5"><Sparkles size={11} /> Talk it through. Learn it together.</span>
+          <button onClick={onLeave} className="hidden items-center gap-1 hover:text-slate-700 sm:flex"><ArrowLeft size={11} /> Change subject</button>
+        </footer>
+      </div>
     </main>
   );
 }
