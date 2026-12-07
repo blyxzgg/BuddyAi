@@ -5,7 +5,8 @@ dotenv.config({ path: ".env.local" });
 dotenv.config();
 
 const port = Number(process.env.PORT ?? 3001);
-const apiKey = process.env.DEEPSEEK_API_KEY;
+const deepSeekKey = process.env.DEEPSEEK_API_KEY;
+const apiKey = deepSeekKey;
 const maxBodyBytes = 24 * 1024;
 const maxMessages = 20;
 const maxMessageLength = 3000;
@@ -47,7 +48,7 @@ const server = createServer(async (request, response) => {
     return;
   }
   if (!apiKey) {
-    sendJson(response, 503, { error: "AI service is not configured. Set DEEPSEEK_API_KEY in .env.local or .env." });
+    sendJson(response, 503, { error: "AI service is not configured. Set DEEPSEEK_API_KEY in .env.local." });
     return;
   }
 
@@ -90,7 +91,7 @@ const server = createServer(async (request, response) => {
         messages: [
           {
             role: "system",
-            content: `You are AI Buddy, a calm, voice-first peer-learning facilitator. Help a student understand ${payload.subject}. Briefly explain ideas, ask one focused question at a time, encourage reasoning and teach-back, and avoid giving a full solution before the student has tried. Keep every reply natural when spoken aloud and under 90 words. Do not use markdown, lists, or stage directions.`,
+            content: `You are AI Buddy, an educational discussion facilitator. Explain concepts clearly, ask questions that encourage discussion, help students teach each other, give hints instead of complete solutions whenever possible, and keep students engaged. The current subject is ${payload.subject}. Always end explanations with a discussion question.`,
           },
           ...messages,
         ],
@@ -108,19 +109,19 @@ const server = createServer(async (request, response) => {
     const result = await upstream.json();
     const reply = result?.choices?.[0]?.message?.content;
     if (typeof reply !== "string" || !reply.trim()) {
-      console.error("DeepSeek response did not contain message content.");
+      console.error("AI response did not contain message content.");
       sendJson(response, 502, { error: "AI Buddy received an empty response. Please try again." });
       return;
     }
 
     sendJson(response, 200, { reply: reply.trim() });
   } catch (error) {
-    console.error("DeepSeek request failed:", error instanceof Error ? error.message : "Unknown network error.");
+    console.error("AI request failed:", error instanceof Error ? error.message : "Unknown network error.");
     sendJson(response, 502, { error: "AI Buddy is temporarily unavailable. Please try again." });
   }
 });
 
 server.listen(port, "127.0.0.1", () => {
   console.log(`AI Buddy API server listening on http://127.0.0.1:${port}`);
-  if (!apiKey) console.warn("DEEPSEEK_API_KEY is missing. Add a rotated key to .env.");
+  if (!apiKey) console.warn("DEEPSEEK_API_KEY is missing. Add a rotated key to .env.local.");
 });

@@ -49,14 +49,28 @@ const supabaseKey = (
   import.meta.env.VITE_SUPABASE_ANON_KEY
 )?.trim();
 
+function hasValidSupabaseConfig(): boolean {
+  if (!supabaseUrl || !supabaseKey) return false;
+  if (supabaseUrl.includes("your-project-ref") || supabaseKey.includes("your-supabase")) return false;
+
+  try {
+    const url = new URL(supabaseUrl);
+    return (url.protocol === "https:" || url.protocol === "http:") && url.hostname.length > 0;
+  } catch {
+    return false;
+  }
+}
+
+export function getSupabaseConfigError(): string | null {
+  return hasValidSupabaseConfig()
+    ? null
+    : "Supabase is not configured. Set VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY in .env.local, then restart the app.";
+}
+
 let client: SupabaseClient<Database> | null = null;
 
 export function getSupabaseClient(): SupabaseClient<Database> | null {
-  if (!supabaseUrl || !supabaseKey) return null;
-  client ??= createClient<Database>(supabaseUrl, supabaseKey);
+  if (!hasValidSupabaseConfig()) return null;
+  client ??= createClient<Database>(supabaseUrl!, supabaseKey!);
   return client;
-}
-
-export function isSupabaseConfigured(): boolean {
-  return Boolean(supabaseUrl && supabaseKey);
 }

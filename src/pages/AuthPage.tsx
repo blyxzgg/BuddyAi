@@ -1,6 +1,6 @@
 import { ArrowRight, BookOpen, Check, LockKeyhole } from "lucide-react";
 import { useState, type FormEvent } from "react";
-import { getSupabaseClient } from "../lib/supabase";
+import { getSupabaseClient, getSupabaseConfigError } from "../lib/supabase";
 
 interface AuthPageProps {
   initialMode?: "signup" | "login";
@@ -23,7 +23,7 @@ export function AuthPage({ initialMode = "signup", onSuccess }: AuthPageProps) {
     const normalizedEmail = email.trim().toLowerCase();
     const supabase = getSupabaseClient();
     if (!supabase) {
-      setErrorMessage("Supabase is not configured. Add VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY to .env.local, then restart the app.");
+      setErrorMessage(getSupabaseConfigError() ?? "Supabase is not configured. Restart the app after adding .env.local configuration.");
       return;
     }
 

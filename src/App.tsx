@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import type { User } from "@supabase/supabase-js";
 import { AuthPage } from "./pages/AuthPage";
 import { LandingPage } from "./pages/LandingPage";
-import { MatchmakingPage } from "./pages/MatchmakingPage";
+import { MatchmakingPage, type MatchDetails } from "./pages/MatchmakingPage";
 import { OnboardingPage } from "./pages/OnboardingPage";
 import { StudySessionPage } from "./pages/StudySessionPage";
 import { getSupabaseClient } from "./lib/supabase";
@@ -35,6 +35,7 @@ export default function App() {
   const [authMode, setAuthMode] = useState<"signup" | "login">("signup");
   const [authReady, setAuthReady] = useState(false);
   const [accountError, setAccountError] = useState("");
+  const [match, setMatch] = useState<MatchDetails | null>(null);
 
   useEffect(() => {
     const supabase = getSupabaseClient();
@@ -155,8 +156,12 @@ export default function App() {
     return (
       <MatchmakingPage
         subject={subject}
-        partner={null}
-        onComplete={() => setView("session")}
+        profileId={profile?.id ?? ""}
+        profileName={profile?.name ?? "Student"}
+        onComplete={(nextMatch) => {
+          setMatch(nextMatch);
+          setView("session");
+        }}
         onBack={() => setView("onboarding")}
       />
     );
@@ -166,6 +171,7 @@ export default function App() {
     <StudySessionPage
       name={profile?.name ?? "Student"}
       subject={subject}
+      match={match}
       onLeave={() => setView("onboarding")}
       onSignOut={signOut}
       userId={profile?.id ?? ""}

@@ -11,7 +11,7 @@ npm install
 Configure `.env.local` with:
 
 ```env
-DEEPSEEK_API_KEY=your-newly-rotated-deepseek-key
+DEEPSEEK_API_KEY=your-deepseek-api-key
 VITE_SUPABASE_URL=https://your-project-ref.supabase.co
 VITE_SUPABASE_PUBLISHABLE_KEY=your-supabase-publishable-key
 ```
