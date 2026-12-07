@@ -12,14 +12,14 @@ export async function getTutorReply(subject: string, messages: TutorMessage[]): 
       body: JSON.stringify({ subject, messages }),
     });
   } catch {
-    throw new Error("AI server is unreachable. Run `npm run server` in a separate terminal and keep it open.");
+    throw new Error("AI Buddy is unreachable. Please check your internet connection and try again.");
   }
 
   let payload: unknown;
   try {
     payload = await response.json();
   } catch {
-    throw new Error("AI server returned an invalid response. Check that `npm run server` is running.");
+    throw new Error("AI Buddy returned an invalid response. Please try again.");
   }
   if (!response.ok) {
     const message = isRecord(payload) && typeof payload.error === "string"
