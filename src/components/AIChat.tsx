@@ -108,7 +108,13 @@ export function AIChat({ subject, sessionKey }: AIChatProps) {
       </div>
 
       <div className="shrink-0 border-t border-slate-100 p-3">
-        <PromptBox onSend={(message) => void sendMessage(message)} disabled={loading} placeholder="Ask AI Buddy or discuss an idea…" />
+        <PromptBox
+          onSend={(message) => void sendMessage(message)}
+          busy={loading}
+          onStop={() => setLoading(false)}
+          disabled={loading}
+          placeholder="Ask AI Buddy or discuss an idea…"
+        />
       </div>
     </aside>
   );
