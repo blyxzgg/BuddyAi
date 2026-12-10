@@ -1,6 +1,7 @@
 import { ArrowLeft, BookOpen, Check, LoaderCircle, RefreshCw, UserRound, UsersRound } from "lucide-react";
 import { useEffect, useState } from "react";
 import { getSupabaseClient } from "../lib/supabase";
+import { ThemeToggle } from "../components/ThemeToggle";
 
 export interface MatchDetails {
   roomId: string;
@@ -14,6 +15,7 @@ interface MatchmakingPageProps {
   profileName: string;
   onComplete: (match: MatchDetails) => void;
   onBack: () => void;
+  onProfile: () => void;
 }
 
 interface PresenceState {
@@ -35,7 +37,7 @@ function distance(a: PresenceState, b: PresenceState): number {
   return 6371 * 2 * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h));
 }
 
-export function MatchmakingPage({ subject, profileId, profileName, onComplete, onBack }: MatchmakingPageProps) {
+export function MatchmakingPage({ subject, profileId, profileName, onComplete, onBack, onProfile }: MatchmakingPageProps) {
   const [found, setFound] = useState(false);
   const [peer, setPeer] = useState<PresenceState | null>(null);
   const [waiting, setWaiting] = useState(true);
@@ -127,15 +129,21 @@ export function MatchmakingPage({ subject, profileId, profileName, onComplete, o
   }
 
   return (
-    <main className="flex min-h-screen flex-col bg-white text-slate-950">
+    <main className="page-enter flex min-h-screen flex-col bg-white text-slate-950">
       <header className="mx-auto flex w-full max-w-5xl items-center justify-between px-6 py-7">
         <div className="flex items-center gap-2.5 text-sm font-semibold">
           <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-100 text-slate-700"><BookOpen size={16} /></span>
           AI Buddy
         </div>
-        <button onClick={onBack} className="flex items-center gap-2 text-xs text-slate-500 transition hover:text-slate-900">
-          <ArrowLeft size={14} /> Change subject
-        </button>
+        <div className="flex items-center gap-2">
+          <ThemeToggle />
+          <button onClick={onProfile} title={`Signed in as ${profileName}`} aria-label="Open profile" className="flex h-9 w-9 items-center justify-center rounded-full bg-slate-100 text-xs font-medium text-slate-700 transition hover:bg-slate-200">
+            {profileName.split(" ").map((part) => part[0]).slice(0, 2).join("").toUpperCase()}
+          </button>
+          <button onClick={onBack} className="flex items-center gap-2 text-xs text-slate-500 transition hover:text-slate-900">
+            <ArrowLeft size={14} /> Change subject
+          </button>
+        </div>
       </header>
 
       <section className="mx-auto flex w-full max-w-xl flex-1 flex-col items-center justify-center px-6 pb-20 text-center">

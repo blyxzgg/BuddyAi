@@ -1,8 +1,9 @@
-import { ArrowLeft, LogOut, Mic, MicOff, PhoneOff, Sparkles, Video, VideoOff } from "lucide-react";
+import { ArrowLeft, LogOut, Mic, MicOff, PhoneOff, Sparkles, UserRound, Video, VideoOff } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { getSupabaseClient } from "../lib/supabase";
 import type { MatchDetails } from "./MatchmakingPage";
 import { AIChat } from "../components/AIChat";
+import { ThemeToggle } from "../components/ThemeToggle";
 
 interface StudySessionPageProps {
   userId: string;
@@ -10,11 +11,11 @@ interface StudySessionPageProps {
   subject: string;
   match?: MatchDetails | null;
   onLeave: () => void;
-  onSignOut: () => void;
+  onProfile: () => void;
   accountError?: string;
 }
 
-export function StudySessionPage({ userId, name, subject, match, onLeave, onSignOut, accountError }: StudySessionPageProps) {
+export function StudySessionPage({ userId, name, subject, match, onLeave, onProfile, accountError }: StudySessionPageProps) {
   const [cameraEnabled, setCameraEnabled] = useState(true);
   const [microphoneEnabled, setMicrophoneEnabled] = useState(true);
   const [remoteConnected, setRemoteConnected] = useState(false);
@@ -233,7 +234,7 @@ export function StudySessionPage({ userId, name, subject, match, onLeave, onSign
   }
 
   return (
-    <main className="min-h-screen bg-white text-slate-950">
+    <main className="page-enter min-h-screen bg-white text-slate-950">
       <header className="sticky top-0 z-10 border-b border-slate-200 bg-white/95 backdrop-blur">
         <div className="mx-auto flex h-16 max-w-[1440px] items-center justify-between px-4 sm:px-6">
           <div className="flex items-center gap-3">
@@ -244,10 +245,11 @@ export function StudySessionPage({ userId, name, subject, match, onLeave, onSign
             </div>
           </div>
           <div className="flex items-center gap-2">
+            <ThemeToggle />
             <span className="hidden items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-[10px] text-emerald-700 sm:flex">
               <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" /> Voice room ready
             </span>
-            <button onClick={onSignOut} title={`Signed in as ${name}`} aria-label="Sign out" className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-100 text-xs font-medium text-slate-700 hover:bg-slate-200">
+            <button onClick={onProfile} title={`Signed in as ${name}`} aria-label="Open profile" className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-100 text-xs font-medium text-slate-700 hover:bg-slate-200">
               {name.split(" ").map((part) => part[0]).slice(0, 2).join("").toUpperCase()}
             </button>
             <button onClick={onLeave} className="flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-2 text-xs text-slate-600 transition hover:bg-slate-50 hover:text-slate-900">
@@ -310,7 +312,15 @@ export function StudySessionPage({ userId, name, subject, match, onLeave, onSign
               </button>
             </div>
           </div>
-          <AIChat subject={subject} sessionKey={match?.roomId ?? userId} />
+          {match ? (
+            <AIChat subject={subject} roomId={match.roomId} peerId={match.peerId} userId={userId} userName={name} />
+          ) : (
+            <aside className="flex h-[640px] flex-col items-center justify-center rounded-xl border border-slate-200 bg-white px-6 text-center">
+              <UserRound size={20} className="text-slate-400" />
+              <p className="mt-3 text-sm font-medium text-slate-800">Shared AI chat needs a study partner</p>
+              <p className="mt-1 max-w-xs text-xs leading-5 text-slate-500">Join a matched study room to ask questions together.</p>
+            </aside>
+          )}
         </div>
 
         <footer className="mt-4 flex items-center justify-between px-1 text-[10px] text-slate-500">

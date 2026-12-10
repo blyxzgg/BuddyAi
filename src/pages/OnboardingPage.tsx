@@ -1,6 +1,7 @@
-import { ArrowRight, Atom, BookOpen, BriefcaseBusiness, Check, Code2, FlaskConical, Languages, LogOut, Radical, Users } from "lucide-react";
+import { ArrowRight, Atom, BookOpen, BriefcaseBusiness, Check, Code2, FlaskConical, Languages, LogOut, Radical, UserRound, Users } from "lucide-react";
 import { useState } from "react";
 import { subjects } from "../data";
+import { ThemeToggle } from "../components/ThemeToggle";
 
 const icons = [Radical, Atom, FlaskConical, BookOpen, Code2, Languages, BriefcaseBusiness];
 const descriptions = [
@@ -18,10 +19,11 @@ interface OnboardingPageProps {
   initialSubject?: string;
   onContinue: (subject: string) => Promise<void>;
   onSignOut: () => void;
+  onProfile: () => void;
   accountError?: string;
 }
 
-export function OnboardingPage({ name, initialSubject, onContinue, onSignOut, accountError }: OnboardingPageProps) {
+export function OnboardingPage({ name, initialSubject, onContinue, onSignOut, onProfile, accountError }: OnboardingPageProps) {
   const [selected, setSelected] = useState(initialSubject ?? "");
   const [saving, setSaving] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
@@ -39,15 +41,21 @@ export function OnboardingPage({ name, initialSubject, onContinue, onSignOut, ac
   }
 
   return (
-    <main className="min-h-screen bg-white text-slate-950">
+    <main className="page-enter min-h-screen bg-white text-slate-950">
       <header className="mx-auto flex max-w-5xl items-center justify-between px-6 py-7">
         <div className="flex items-center gap-2.5 text-sm font-semibold">
           <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-100 text-slate-700"><BookOpen size={16} /></span>
           AI Buddy
         </div>
-        <button onClick={onSignOut} className="flex items-center gap-2 text-xs text-slate-500 transition hover:text-slate-900">
-          <LogOut size={14} /> Sign out
-        </button>
+        <div className="flex items-center gap-2">
+          <ThemeToggle />
+          <button onClick={onProfile} aria-label="Open profile" className="grid h-9 w-9 place-items-center rounded-lg border border-slate-200 text-slate-500 transition hover:bg-slate-50 hover:text-slate-900">
+            <UserRound size={15} />
+          </button>
+          <button onClick={onSignOut} className="flex items-center gap-2 text-xs text-slate-500 transition hover:text-slate-900">
+            <LogOut size={14} /> Sign out
+          </button>
+        </div>
       </header>
 
       <section className="mx-auto max-w-3xl px-6 pb-16 pt-12 sm:pt-20">

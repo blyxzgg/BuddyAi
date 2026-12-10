@@ -8,6 +8,18 @@
       name="description"
       content="Learn better together with AI Buddy, your AI-powered peer study room."
     />
+    <script>
+      try {
+        const theme = localStorage.getItem("ai-buddy-theme");
+        const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+        document.documentElement.classList.toggle(
+          "dark",
+          theme === "dark" || (theme !== "light" && prefersDark),
+        );
+      } catch {
+        document.documentElement.classList.toggle("dark", window.matchMedia("(prefers-color-scheme: dark)").matches);
+      }
+    </script>
     <title>AI Buddy — Learn Better Together</title>
   </head>
   <body>

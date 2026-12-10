@@ -35,9 +35,97 @@ interface Database {
         };
         Relationships: [];
       };
+      ai_room_members: {
+        Row: {
+          room_id: string;
+          user_id: string;
+          peer_id: string;
+          joined_at: string;
+        };
+        Insert: {
+          room_id: string;
+          user_id: string;
+          peer_id: string;
+          joined_at?: string;
+        };
+        Update: {
+          room_id?: string;
+          user_id?: string;
+          peer_id?: string;
+          joined_at?: string;
+        };
+        Relationships: [];
+      };
+      ai_messages: {
+        Row: {
+          id: string;
+          room_id: string;
+          sender_id: string | null;
+          sender_name: string;
+          role: ChatRole;
+          content: string;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          room_id: string;
+          sender_id: string | null;
+          sender_name: string;
+          role: ChatRole;
+          content: string;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          room_id?: string;
+          sender_id?: string | null;
+          sender_name?: string;
+          role?: ChatRole;
+          content?: string;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
+      ai_room_generations: {
+        Row: {
+          room_id: string;
+          request_id: string;
+          requested_by: string | null;
+          status: "idle" | "generating";
+          updated_at: string;
+        };
+        Insert: {
+          room_id: string;
+          request_id: string;
+          requested_by?: string | null;
+          status: "idle" | "generating";
+          updated_at?: string;
+        };
+        Update: {
+          room_id?: string;
+          request_id?: string;
+          requested_by?: string | null;
+          status?: "idle" | "generating";
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
     };
     Views: Record<string, never>;
-    Functions: Record<string, never>;
+    Functions: {
+      claim_ai_generation: {
+        Args: { p_room_id: string };
+        Returns: string | null;
+      };
+      complete_ai_generation: {
+        Args: { p_room_id: string; p_request_id: string; p_content: string };
+        Returns: string;
+      };
+      release_ai_generation: {
+        Args: { p_room_id: string; p_request_id: string };
+        Returns: undefined;
+      };
+    };
     Enums: Record<string, never>;
     CompositeTypes: Record<string, never>;
   };

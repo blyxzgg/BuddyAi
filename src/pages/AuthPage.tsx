@@ -1,10 +1,12 @@
 import { ArrowRight, BookOpen, Check, LockKeyhole } from "lucide-react";
 import { useState, type FormEvent } from "react";
+import type { User } from "@supabase/supabase-js";
 import { getSupabaseClient, getSupabaseConfigError } from "../lib/supabase";
+import { ThemeToggle } from "../components/ThemeToggle";
 
 interface AuthPageProps {
   initialMode?: "signup" | "login";
-  onSuccess: (profile: { id: string; name: string; email: string; subject?: string }) => void;
+  onSuccess: (user: User) => void;
 }
 
 export function AuthPage({ initialMode = "signup", onSuccess }: AuthPageProps) {
@@ -41,11 +43,7 @@ export function AuthPage({ initialMode = "signup", onSuccess }: AuthPageProps) {
           setNotice("Check your email for a confirmation link, then log in to continue.");
           return;
         }
-        onSuccess({
-          id: data.user.id,
-          name: name.trim(),
-          email: data.user.email ?? normalizedEmail,
-        });
+        onSuccess(data.user);
         return;
       }
 
@@ -55,16 +53,7 @@ export function AuthPage({ initialMode = "signup", onSuccess }: AuthPageProps) {
       });
       if (error) throw error;
       if (!data.user) throw new Error("Supabase did not return a user. Please try again.");
-      const fullName = data.user.user_metadata.full_name;
-      const subject = data.user.user_metadata.subject;
-      onSuccess({
-        id: data.user.id,
-        name: typeof fullName === "string" && fullName.trim()
-          ? fullName.trim()
-          : normalizedEmail.split("@")[0].replace(/[._-]/g, " "),
-        email: data.user.email ?? normalizedEmail,
-        ...(typeof subject === "string" ? { subject } : {}),
-      });
+      onSuccess(data.user);
     } catch (error) {
       setErrorMessage(error instanceof Error ? error.message : "Authentication failed. Please try again.");
     } finally {
@@ -73,7 +62,7 @@ export function AuthPage({ initialMode = "signup", onSuccess }: AuthPageProps) {
   }
 
   return (
-    <main className="min-h-screen bg-white text-slate-950">
+    <main className="page-enter min-h-screen bg-white text-slate-950">
       <div className="mx-auto grid min-h-screen max-w-6xl lg:grid-cols-[1fr_0.85fr]">
         <section className="flex flex-col px-6 py-7 sm:px-10 lg:px-14">
           <div className="flex w-fit items-center gap-2.5 text-sm font-semibold tracking-tight text-slate-950">
@@ -82,6 +71,7 @@ export function AuthPage({ initialMode = "signup", onSuccess }: AuthPageProps) {
             </span>
             AI Buddy
           </div>
+          <div className="absolute right-6 top-6 sm:right-10 lg:right-14"><ThemeToggle /></div>
 
           <div className="mx-auto my-auto w-full max-w-[390px] py-14">
             <div className="mb-7">

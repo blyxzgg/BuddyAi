@@ -1,4 +1,5 @@
 import { ArrowDown, ArrowRight, AudioLines, BookOpen, Check, Mic, UsersRound } from "lucide-react";
+import { ThemeToggle } from "../components/ThemeToggle";
 
 interface LandingPageProps {
   onSignUp: () => void;
@@ -13,7 +14,7 @@ const steps = [
 
 export function LandingPage({ onSignUp, onLogIn }: LandingPageProps) {
   return (
-    <main className="min-h-screen bg-white text-slate-950">
+    <main className="page-enter min-h-screen bg-white text-slate-950">
       <header className="mx-auto flex max-w-6xl items-center justify-between px-6 py-6 sm:px-10">
         <div className="flex items-center gap-2.5 text-sm font-semibold tracking-tight">
           <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-100 text-slate-700">
@@ -28,6 +29,7 @@ export function LandingPage({ onSignUp, onLogIn }: LandingPageProps) {
           <button onClick={onLogIn} className="text-sm font-medium text-slate-600 transition hover:text-slate-950">
             Log in
           </button>
+          <ThemeToggle />
           <button onClick={onSignUp} className="rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-slate-800">
             Get started
           </button>
